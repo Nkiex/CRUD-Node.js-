@@ -1,5 +1,9 @@
 //importar dependencias 
 const validate = require("./helpers/validate-user");
+const User = require("../models/user");
+const bcrypt = require("bcrypt");
+const jwt = require("../helpers/jwt");
+const user = require("../models/user");
 //acciones
 const register = (req, res) => {
 
@@ -19,19 +23,65 @@ const register = (req, res) => {
     }
 
     //control de usuarios duplicados
+    User.find({
+        $or: [
+            { email: body.email.toLowerCase() },
+            { nick: body.nick.toLowerCase() }
+        ]
+    }).then(async (users) => {
+        if (users && users.length >= 1) {
+            return res.status(400).json({
+                status: "error",
+                message: "usuario duplicado",
+            });
+        }
 
-    //cifrar la contraseña
 
-    //crear objeto de usuario
+        //cifrar la contraseña
+        let pwd = await bcrypt.hash(body.password, 10);
+        body.password = pwd;
 
-    //guardar el usuario en la bd
+        //crear objeto de usuario
+        body.email = body.email.toLowerCase();
+        body.nick = body.nick.toLowerCase();
+        let user_to_save = new User(body);
 
-    //devolver respuesta
+        //guardar el usuario en la bd
+        user_to_save.save().then((userSaved) => {
+            if (!userSaved) {
+                return res.status(500).json({
+                    status: "error",
+                    message: "el usuario no se ha guardado correctamente",
+                });
+            }
 
-    return res.status(200).json({
-        status: 200,
-        message: "accion para registrar usuario",
-        data: body
+            //quitar la contraseña del objeto
+            const userClean = userSaved.toObject();
+            delete userClean.password;  
+
+            //devolver respuesta
+            return res.status(200).json({
+                status: "success",
+                user: userClean
+            });
+
+        }).catch((error) => {
+            console.log(error);
+            return res.status(500).json({
+                status: "error",
+                message: "error al guardar el usuario",
+            });
+        });
+
+
+    }).catch((error) => {
+        console.log(error);
+
+        return res.status(500).json({
+            status: "error",
+            message: "error en la consulta de usuario duplicado",
+            error: err
+        });
     });
 }
 
