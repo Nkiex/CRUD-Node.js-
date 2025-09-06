@@ -2,8 +2,7 @@
 const validate = require("./helpers/validate-user");
 const User = require("../models/user");
 const bcrypt = require("bcrypt");
-const jwt = require("../helpers/jwt");
-const user = require("../models/user");
+
 //acciones
 const register = (req, res) => {
 
@@ -57,7 +56,7 @@ const register = (req, res) => {
 
             //quitar la contraseña del objeto
             const userClean = userSaved.toObject();
-            delete userClean.password;  
+            delete userClean.password;
 
             //devolver respuesta
             return res.status(200).json({
@@ -86,10 +85,51 @@ const register = (req, res) => {
 }
 
 const login = (req, res) => {
-    return res.status(200).json({
-        status: 200,
-        message: "accion para identificar al usuario"
-    });
+
+    //recoger los datos del body
+    let body = req.body;
+    //comprobar que lleguen bien
+    if (!body.email || !body.password) {
+        return res.status(400).json({
+            status: "error",
+            message: "faltan datos por enviar"
+        });
+    }
+    //comprobar que el usuario exista (email o nick)
+    User.findOne({
+        email: body.email.toLowerCase()
+    }).then(user => {
+
+        //compara la contraseña (bcrypt)
+        let pwd = bcrypt.compareSync(body.password, user.password);
+        if (!pwd) {
+            return res.status(400).json({
+                status: "error",
+                message: "la contraseña no es correcta"
+            });
+        }
+        //creo el token jwt
+        let token = null;
+
+        //devuelvo el resultado
+        return res.status(200).json({
+            status: "success",
+            message: "login correcto",
+            user: {
+                id: user._id,
+                name: user.name,
+                nick: user.nick,
+            },
+            token
+        });
+    }).catch(error => {
+        return res.status(500).json({
+            status: "error",
+            message: "error al buscar al usuario",
+            error: error
+        });
+    }
+    )
 }
 
 const profile = (req, res) => {
