@@ -2,6 +2,7 @@
 const validate = require("./helpers/validate-user");
 const User = require("../models/user");
 const bcrypt = require("bcrypt");
+const jwt = require("../helpers/jwt");
 
 //acciones
 const register = (req, res) => {
@@ -109,7 +110,7 @@ const login = (req, res) => {
             });
         }
         //creo el token jwt
-        let token = null;
+        let token = jwt.createToken(user);
 
         //devuelvo el resultado
         return res.status(200).json({
